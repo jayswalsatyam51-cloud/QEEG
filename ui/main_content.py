@@ -14,7 +14,11 @@ from utils.session_state import (
 )
 from utils.helpers import isfinite
 from visualization.charts import create_heatmap, create_time_series, create_3d_surface
-from visualization.export import export_chart_as_image
+from visualization.export import (
+    export_chart_as_image,
+    export_chart_as_html,
+    get_export_availability
+)
 from reports.table_formatter import create_dataframe_for_download, display_report_table
 from reports.pdf_generator import generate_pdf_report
 from ai.api_client import fetch_interpretation
@@ -148,9 +152,19 @@ def render_chart_export(fig, comp_data):
         comp_data: Comparison data dictionary
     """
     st.subheader("Export Chart")
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        try:
+    
+    # Check export availability
+    export_available = get_export_availability()
+    
+    # Use 4 columns if HTML export is available, otherwise 3
+    num_cols = 4 if export_available['html'] else 3
+    cols = st.columns(num_cols)
+    
+    col_idx = 0
+    
+    # PNG Export
+    with cols[col_idx]:
+        if export_available['png']:
             png_img = export_chart_as_image(fig, 'png')
             if png_img:
                 st.download_button(
@@ -160,10 +174,15 @@ def render_chart_export(fig, comp_data):
                     mime="image/png",
                     key="download_png"
                 )
-        except Exception as e:
-            st.caption(f"PNG export requires kaleido: {str(e)}")
-    with col2:
-        try:
+            else:
+                st.caption("PNG export unavailable")
+        else:
+            st.caption("PNG export requires Chrome/Kaleido (not available in Streamlit Cloud)")
+    col_idx += 1
+    
+    # PDF Export
+    with cols[col_idx]:
+        if export_available['pdf']:
             pdf_img = export_chart_as_image(fig, 'pdf')
             if pdf_img:
                 st.download_button(
@@ -173,10 +192,31 @@ def render_chart_export(fig, comp_data):
                     mime="application/pdf",
                     key="download_pdf"
                 )
-        except Exception as e:
-            st.caption(f"PDF export requires kaleido: {str(e)}")
-    with col3:
-        # Full PDF Report button
+            else:
+                st.caption("PDF export unavailable")
+        else:
+            st.caption("PDF export requires Chrome/Kaleido (not available in Streamlit Cloud)")
+    col_idx += 1
+    
+    # HTML Export (always available, works in Streamlit Cloud)
+    if export_available['html']:
+        with cols[col_idx]:
+            html_bytes = export_chart_as_html(fig)
+            if html_bytes:
+                st.download_button(
+                    label="📥 Download as HTML",
+                    data=html_bytes,
+                    file_name=f"qeeg_chart_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html",
+                    mime="text/html",
+                    key="download_html",
+                    help="Interactive HTML chart (works in Streamlit Cloud)"
+                )
+            else:
+                st.caption("HTML export unavailable")
+        col_idx += 1
+    
+    # Full PDF Report button
+    with cols[col_idx]:
         if REPORTLAB_AVAILABLE:
             if st.button("📄 Generate Full PDF Report", key="generate_pdf_report"):
                 with st.spinner("Generating PDF report..."):
