@@ -489,20 +489,12 @@ with st.sidebar:
         value=st.session_state.api_key,
         help="Enter your Google Gemini API key for AI interpretations. Leave empty if you've set GEMINI_API_KEY environment variable.",
         key="api_key_input",
-        on_change=lambda: update_api_key()
+        on_change=update_api_key
     )
     
-    def update_api_key():
-        """Update API key in session state and configure genai."""
-        new_key = st.session_state.api_key_input
-        st.session_state.api_key = new_key
-        if new_key:
-            genai.configure(api_key=new_key)
-        else:
-            # Fall back to environment variable
-            env_key = os.getenv('GEMINI_API_KEY', '')
-            if env_key:
-                genai.configure(api_key=env_key)
+    # Sync API key if changed (fallback for on_change)
+    if st.session_state.api_key_input != st.session_state.api_key:
+        update_api_key()
     
     # Show status
     current_key = get_api_key()
@@ -703,9 +695,9 @@ if st.session_state.current_comparison_data:
                 yaxis_title="Delta (File 2 - File 1)",
                 xaxis_title=xaxis_title,
                 showlegend=False,
-                height=500
+                height=500,
+                xaxis=dict(tickangle=-45)
             )
-            fig.update_xaxis(tickangle=-45)
             st.plotly_chart(fig, use_container_width=True)
     
     # Display table

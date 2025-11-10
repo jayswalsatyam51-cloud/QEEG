@@ -4,6 +4,9 @@ env/
 ENV/
 .venv
 
+# Sample files (keep these for testing)
+# sample_*.csv
+
 # Python
 __pycache__/
 *.py[cod]

@@ -58,30 +58,89 @@ The app will open in your browser at `http://localhost:8501`
 
 ### Option 1: Streamlit Cloud (Recommended - Free)
 
-1. **Push to GitHub**:
-   - Create a new repository on GitHub
-   - Push your code:
+Streamlit Cloud is the easiest way to host your app for free. Follow these steps:
+
+#### Step 1: Push Your Code to GitHub
+
+1. **Create a GitHub repository**:
+   - Go to [github.com](https://github.com) and sign in
+   - Click the "+" icon → "New repository"
+   - Name it (e.g., `qeeg-tracker`)
+   - Choose Public or Private
+   - **Don't** initialize with README (we already have one)
+   - Click "Create repository"
+
+2. **Push your code to GitHub**:
    ```bash
+   # Initialize git (if not already done)
    git init
+   
+   # Add all files
    git add .
-   git commit -m "Initial commit"
-   git remote add origin https://github.com/yourusername/qeeg-tracker.git
+   
+   # Commit
+   git commit -m "Initial commit: QEEG Change Tracker & Interpreter"
+   
+   # Add your GitHub repository as remote
+   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git
+   
+   # Push to GitHub
+   git branch -M main
    git push -u origin main
    ```
 
-2. **Deploy on Streamlit Cloud**:
-   - Go to [share.streamlit.io](https://share.streamlit.io)
-   - Sign in with your GitHub account
-   - Click "New app"
-   - Select your repository and branch
-   - Set the main file path to `app.py`
-   - Add your `GEMINI_API_KEY` in the "Secrets" section:
-     ```
+   **Note**: Replace `YOUR_USERNAME` and `YOUR_REPO_NAME` with your actual GitHub username and repository name.
+
+#### Step 2: Deploy on Streamlit Cloud
+
+1. **Go to Streamlit Cloud**:
+   - Visit [share.streamlit.io](https://share.streamlit.io)
+   - Click "Sign in" and authorize with your GitHub account
+
+2. **Create a New App**:
+   - Click the "New app" button
+   - You'll see a form with these fields:
+     - **Repository**: Select your GitHub repository from the dropdown
+     - **Branch**: Select `main` (or `master` if that's your default branch)
+     - **Main file path**: Enter `app.py`
+     - **App URL**: This will be auto-generated (you can customize it)
+
+3. **Configure Secrets (Optional - for API key)**:
+   - Click "Advanced settings" to expand
+   - Click "Secrets" tab
+   - Add your Gemini API key:
+     ```toml
      GEMINI_API_KEY = "your-api-key-here"
      ```
-   - Click "Deploy"
+   - **Note**: Users can also enter the API key directly in the browser (the app supports both methods)
 
-3. **Your app will be live** at `https://your-app-name.streamlit.app`
+4. **Deploy**:
+   - Click "Deploy" button
+   - Wait for the deployment to complete (usually 1-2 minutes)
+   - You'll see build logs in real-time
+
+5. **Your app is live!**:
+   - Your app will be available at: `https://YOUR_APP_NAME.streamlit.app`
+   - You can share this URL with others
+   - Any updates you push to GitHub will automatically redeploy
+
+#### Step 3: Updating Your App
+
+Whenever you make changes:
+```bash
+git add .
+git commit -m "Your commit message"
+git push
+```
+
+Streamlit Cloud will automatically detect the changes and redeploy your app (usually takes 1-2 minutes).
+
+#### Troubleshooting
+
+- **Build fails?** Check the build logs in Streamlit Cloud dashboard
+- **App not loading?** Make sure `app.py` is in the root directory
+- **API key not working?** Check that secrets are set correctly, or use the browser input field
+- **Import errors?** Make sure all dependencies are in `requirements.txt`
 
 ### Option 2: Docker
 
