@@ -102,7 +102,9 @@ def render_chart(chart_data, comp_data):
             # 3D Surface plot
             enable_sampling = comp_data.get('enable_sampling', True)
             fig = create_3d_surface(comp_data['data']['file1'], comp_data['data']['file2'], comp_data['delta_type'], enable_sampling=enable_sampling)
-            st.plotly_chart(fig, width='stretch')
+            if fig:
+                st.plotly_chart(fig, width='stretch')
+            # Error message is already shown by create_3d_surface if fig is None
         elif chart_data['type'] == 'time_series':
             # Time series trend
             fig = create_time_series(comp_data['data']['files'], comp_data['data']['segment'], comp_data['data']['band'])

@@ -176,6 +176,15 @@ def create_3d_surface(file1: str, file2: str, delta_type: str, max_segments: int
         max_bands = MAX_BANDS_3D
     
     file_data_store = get_file_data_store()
+    
+    # Validate files exist
+    if file1 not in file_data_store:
+        st.error(f"Error: File '{file1}' not found in uploaded files.")
+        return None
+    if file2 not in file_data_store:
+        st.error(f"Error: File '{file2}' not found in uploaded files.")
+        return None
+    
     data1 = file_data_store[file1]
     data2 = file_data_store[file2]
     
@@ -224,25 +233,38 @@ def create_3d_surface(file1: str, file2: str, delta_type: str, max_segments: int
     if progress_bar:
         progress_bar.progress(1.0)
     
-    fig = go.Figure(data=[go.Surface(
-        z=z_data,
-        x=list(range(len(bands))),
-        y=list(range(len(segments))),
-        colorscale='RdBu',
-        colorbar=dict(title="Delta"),
-        hovertemplate='Segment: %{y}<br>Band: %{x}<br>Delta: %{z:.3f}<extra></extra>'
-    )])
+    # Validate we have data
+    if not z_data or len(z_data) == 0:
+        st.error("Error: No data available for 3D surface plot. Ensure both files have matching segments and bands.")
+        return None
     
-    fig.update_layout(
-        title=f"3D Surface: All Segments × Bands ({file1.replace('.csv', '')} vs {file2.replace('.csv', '')})",
-        scene=dict(
-            xaxis=dict(title="Band", tickmode='array', tickvals=list(range(len(bands))), ticktext=bands),
-            yaxis=dict(title="Segment", tickmode='array', tickvals=list(range(len(segments))), ticktext=segments),
-            zaxis=dict(title="Delta"),
-            camera=dict(eye=dict(x=1.5, y=1.5, z=1.5))
-        ),
-        height=700
-    )
+    if len(z_data[0]) == 0:
+        st.error("Error: No band data available for 3D surface plot.")
+        return None
     
-    return fig
+    try:
+        fig = go.Figure(data=[go.Surface(
+            z=z_data,
+            x=list(range(len(bands))),
+            y=list(range(len(segments))),
+            colorscale='RdBu',
+            colorbar=dict(title="Delta"),
+            hovertemplate='Segment: %{y}<br>Band: %{x}<br>Delta: %{z:.3f}<extra></extra>'
+        )])
+        
+        fig.update_layout(
+            title=f"3D Surface: All Segments × Bands ({file1.replace('.csv', '')} vs {file2.replace('.csv', '')})",
+            scene=dict(
+                xaxis=dict(title="Band", tickmode='array', tickvals=list(range(len(bands))), ticktext=bands),
+                yaxis=dict(title="Segment", tickmode='array', tickvals=list(range(len(segments))), ticktext=segments),
+                zaxis=dict(title="Delta"),
+                camera=dict(eye=dict(x=1.5, y=1.5, z=1.5))
+            ),
+            height=700
+        )
+        
+        return fig
+    except Exception as e:
+        st.error(f"Error creating 3D surface plot: {str(e)}")
+        return None
 
