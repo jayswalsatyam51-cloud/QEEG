@@ -74,5 +74,5 @@ def display_report_table(report_data: List[Dict], analysis_type: str, delta_type
     else:
         df_display = df
     
-    st.dataframe(df_display, use_container_width=True, hide_index=True)
+    st.dataframe(df_display, width='stretch', hide_index=True)
 

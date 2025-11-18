@@ -97,12 +97,22 @@ def create_heatmap(file1: str, file2: str, delta_type: str, max_segments: int = 
 
 
 def create_time_series(files: List[str], segment: str, band: str) -> Optional[go.Figure]:
-    """Create time series trend for 3+ sessions."""
-    if len(files) < 2:
+    """Create time series trend for multiple sessions.
+    
+    Args:
+        files: List of file names in order (baseline first, then subsequent sessions)
+        segment: Segment name to plot
+        band: Band name to plot
+    
+    Returns:
+        Plotly figure or None if insufficient data
+    """
+    if not files or len(files) < 2:
         return None
     
     values = []
     labels = []
+    missing_files = []
     
     file_data_store = get_file_data_store()
     for file in files:
@@ -112,9 +122,19 @@ def create_time_series(files: List[str], segment: str, band: str) -> Optional[go
             if val is not None:
                 values.append(val)
                 labels.append(file.replace('.csv', ''))
+            else:
+                # Track files that don't have data for this segment/band
+                missing_files.append(file.replace('.csv', ''))
+        else:
+            # File not in data store
+            missing_files.append(file.replace('.csv', ''))
     
     if len(values) < 2:
         return None
+    
+    # Warn about missing data if any files were skipped
+    if missing_files:
+        st.warning(f"⚠️ Some files don't have data for {segment} ({band}): {', '.join(missing_files)}")
     
     fig = go.Figure()
     fig.add_trace(go.Scatter(

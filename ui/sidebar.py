@@ -6,12 +6,11 @@ from config import LARGE_LIST_THRESHOLD
 from utils.session_state import (
     get_file_data_store,
     set_file_data_store,
-    get_api_key as get_session_api_key,
     set_interpretation_text,
     set_interpretation_sources,
     set_current_comparison_data
 )
-from ai.api_client import get_api_key, update_api_key
+from ai.api_client import get_api_key
 from data.processor import process_csv_data
 from data.comparison import (
     run_single_point_comparison,
@@ -39,10 +38,13 @@ def render_sidebar():
         # Step 3: Analysis Type
         analysis_type, delta_type = render_analysis_type()
         
-        # For time series, allow multiple file selection
+        # For time series, allow multiple file selection (before data selection so we can show proper UI)
         time_series_files = None
         if analysis_type == 'time_series':
             time_series_files = render_time_series_selection(baseline_file)
+            # For time series, comparison_file is optional (can use additional files instead)
+            if not comparison_file or comparison_file == '':
+                st.info("💡 For time series, you can select additional sessions below or use the comparison file above.")
         
         # Step 4: Data Selection
         segment, band = render_data_selection(baseline_file, analysis_type)
@@ -61,30 +63,14 @@ def render_api_config():
     """Render API key configuration section."""
     st.subheader("🔑 API Configuration")
     
-    def on_api_key_change():
-        """Callback for API key input change."""
-        new_key = st.session_state.api_key_input
-        update_api_key(new_key)
-    
-    api_key_input = st.text_input(
-        "Gemini API Key",
-        type="password",
-        value=get_session_api_key(),
-        help="Enter your Google Gemini API key for AI interpretations. Leave empty if you've set GEMINI_API_KEY environment variable.",
-        key="api_key_input",
-        on_change=on_api_key_change
-    )
-    
-    # Sync API key if changed (fallback for on_change)
-    if st.session_state.api_key_input != get_session_api_key():
-        update_api_key(st.session_state.api_key_input)
-    
     # Show status
     current_key = get_api_key()
     if current_key:
         st.success("✓ API key configured")
+        st.caption("API key loaded from Streamlit secrets or environment variable")
     else:
         st.warning("⚠ No API key set. AI interpretations will not work.")
+        st.info("💡 To configure: Add `GEMINI_API_KEY` to `.streamlit/secrets.toml` or set `GEMINI_API_KEY` environment variable.")
 
 
 def render_file_upload():
@@ -191,11 +177,19 @@ def render_time_series_selection(baseline_file):
     
     if file_names and len(file_names) >= 2:
         st.subheader("Time Series: Select Sessions")
+        if not baseline_file or baseline_file == '':
+            st.info("👈 Please select a baseline file in Step 2 above first.")
+            return None
         st.caption("Select additional files for time series analysis:")
+        # Filter out baseline file from options
+        available_files = [f for f in file_names if f != baseline_file]
+        if not available_files:
+            st.warning("No additional files available. Please upload more files.")
+            return None
         selected_files = st.multiselect(
             "Additional Sessions (optional)",
-            options=[f for f in file_names if f != baseline_file],
-            default=[f for f in file_names if f != baseline_file][:3] if len(file_names) > 2 else [],
+            options=available_files,
+            default=available_files[:3] if len(available_files) >= 3 else available_files,
             key='time_series_files'
         )
         return selected_files
@@ -215,10 +209,11 @@ def render_data_selection(baseline_file, analysis_type):
     st.subheader("Step 4: Select Data")
     
     file_data_store = get_file_data_store()
-    if baseline_file and baseline_file in file_data_store:
+    # Check if baseline_file is selected and exists in data store
+    if baseline_file and baseline_file != '' and baseline_file in file_data_store:
         file_data = file_data_store[baseline_file]
         
-        if analysis_type in ['single_point', 'all_bands']:
+        if analysis_type in ['single_point', 'all_bands', 'time_series']:
             num_segments = len(file_data['segments'])
             if num_segments > LARGE_LIST_THRESHOLD:
                 st.caption(f"💡 Large file detected ({num_segments:,} segments). Use search to find segments.")
@@ -237,7 +232,7 @@ def render_data_selection(baseline_file, analysis_type):
         else:
             segment = None
         
-        if analysis_type in ['single_point', 'all_segments']:
+        if analysis_type in ['single_point', 'all_segments', 'time_series']:
             num_bands = len(file_data['bands'])
             if num_bands > LARGE_LIST_THRESHOLD:
                 st.caption(f"💡 Large file detected ({num_bands:,} bands). Use search to find bands.")
@@ -258,7 +253,12 @@ def render_data_selection(baseline_file, analysis_type):
         
         return segment, band
     else:
-        st.info("Select files first")
+        if not baseline_file or baseline_file == '':
+            st.info("👈 Please select a baseline file in Step 2 above.")
+        elif baseline_file not in file_data_store:
+            st.warning(f"⚠️ Selected file '{baseline_file}' not found in uploaded files. Please re-upload or select a different file.")
+        else:
+            st.info("Select files first")
         return None, None
 
 
@@ -302,14 +302,28 @@ def render_run_comparison(baseline_file, comparison_file, analysis_type, delta_t
     file_data_store = get_file_data_store()
     file_names = list(file_data_store.keys())
     
+    # For time series, check if we have enough files (baseline + at least one more)
+    time_series_valid = False
+    if analysis_type == 'time_series':
+        if segment and band and segment != '' and band != '':
+            # Count available files: baseline + comparison + any additional time_series_files
+            available_count = 1  # baseline_file
+            if comparison_file and comparison_file != '':
+                available_count += 1
+            if time_series_files:
+                # Count unique additional files (excluding baseline and comparison)
+                additional = [f for f in time_series_files if f != baseline_file and f != comparison_file]
+                available_count += len(additional)
+            time_series_valid = available_count >= 2
+    
     can_run = (
-        baseline_file and comparison_file and baseline_file != '' and comparison_file != '' and
-        ((analysis_type == 'single_point' and segment and band and segment != '' and band != '') or
-         (analysis_type == 'all_segments' and band and band != '') or
-         (analysis_type == 'all_bands' and segment and segment != '') or
-         (analysis_type == 'heatmap') or
-         (analysis_type == '3d_surface') or
-         (analysis_type == 'time_series' and segment and band and segment != '' and band != '' and len(file_names) >= 2))
+        baseline_file and baseline_file != '' and
+        ((analysis_type == 'single_point' and comparison_file and comparison_file != '' and segment and band and segment != '' and band != '') or
+         (analysis_type == 'all_segments' and comparison_file and comparison_file != '' and band and band != '') or
+         (analysis_type == 'all_bands' and comparison_file and comparison_file != '' and segment and segment != '') or
+         (analysis_type == 'heatmap' and comparison_file and comparison_file != '') or
+         (analysis_type == '3d_surface' and comparison_file and comparison_file != '') or
+         time_series_valid)
     )
     
     # Debug info (can be removed later)
@@ -366,7 +380,22 @@ def render_run_comparison(baseline_file, comparison_file, analysis_type, delta_t
                     success = True
                 elif analysis_type == 'time_series':
                     # Store time series data
-                    all_files = [baseline_file] + (time_series_files if time_series_files else [comparison_file])
+                    # Build file list: baseline + additional files (deduplicate and ensure comparison is included)
+                    all_files = [baseline_file]
+                    if time_series_files:
+                        # Add additional files, excluding baseline and comparison if already in list
+                        for f in time_series_files:
+                            if f != baseline_file and f not in all_files:
+                                all_files.append(f)
+                    # Always include comparison_file if not already in list
+                    if comparison_file and comparison_file not in all_files:
+                        all_files.append(comparison_file)
+                    
+                    # Ensure we have at least 2 files for time series
+                    if len(all_files) < 2:
+                        st.error("Time series requires at least 2 files. Please select additional sessions.")
+                        st.stop()
+                    
                     set_current_comparison_data({
                         'type': 'time_series',
                         'data': {'files': all_files, 'segment': segment, 'band': band},

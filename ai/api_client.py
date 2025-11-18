@@ -4,36 +4,43 @@ import os
 import streamlit as st
 import google.generativeai as genai
 
-from utils.session_state import (
-    get_api_key as get_session_api_key,
-    get_current_comparison_data
-)
+from utils.session_state import get_current_comparison_data
 from ai.prompts import get_system_prompt, build_user_query
 
 
 def get_api_key():
-    """Get API key from session state or environment variable."""
-    session_key = get_session_api_key()
-    if session_key:
-        return session_key
-    return os.getenv('GEMINI_API_KEY', '')
-
-
-def update_api_key(new_key: str):
-    """Update API key in session state and configure genai.
+    """Get API key from Streamlit secrets, environment variable, or session state (in that order)."""
+    # First, try Streamlit secrets
+    try:
+        if hasattr(st, 'secrets') and 'GEMINI_API_KEY' in st.secrets:
+            return st.secrets['GEMINI_API_KEY']
+    except Exception:
+        pass
     
-    Args:
-        new_key: New API key to set
-    """
-    from utils.session_state import set_api_key
-    set_api_key(new_key)
-    if new_key:
-        genai.configure(api_key=new_key)
-    else:
-        # Fall back to environment variable
-        env_key = os.getenv('GEMINI_API_KEY', '')
-        if env_key:
-            genai.configure(api_key=env_key)
+    # Fall back to environment variable
+    env_key = os.getenv('GEMINI_API_KEY', '')
+    if env_key:
+        return env_key
+    
+    # Last resort: session state (for backward compatibility)
+    try:
+        from utils.session_state import get_api_key as get_session_api_key
+        session_key = get_session_api_key()
+        if session_key:
+            return session_key
+    except Exception:
+        pass
+    
+    return ''
+
+
+def initialize_genai():
+    """Initialize genai with API key from secrets or environment."""
+    api_key = get_api_key()
+    if api_key:
+        genai.configure(api_key=api_key)
+        return True
+    return False
 
 
 def get_available_models(api_key: str):
@@ -67,10 +74,10 @@ def fetch_interpretation():
     if not comp_data:
         return None, []
     
-    # Get API key from session state or environment
+    # Get API key from secrets, environment, or session state
     api_key = get_api_key()
     if not api_key:
-        return "API key not configured. Please enter your Gemini API key in the sidebar or set GEMINI_API_KEY environment variable.", []
+        return "API key not configured. Please add GEMINI_API_KEY to Streamlit secrets (.streamlit/secrets.toml) or set GEMINI_API_KEY environment variable.", []
     
     try:
         # Configure API with current key

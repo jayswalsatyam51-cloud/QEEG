@@ -78,7 +78,7 @@ def render_chart(chart_data, comp_data):
                 showlegend=False,
                 height=400
             )
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width='stretch')
             
             # Display metrics
             col1, col2, col3, col4 = st.columns(4)
@@ -97,17 +97,17 @@ def render_chart(chart_data, comp_data):
             # Heatmap visualization
             enable_sampling = comp_data.get('enable_sampling', True)
             fig = create_heatmap(comp_data['data']['file1'], comp_data['data']['file2'], comp_data['delta_type'], enable_sampling=enable_sampling)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width='stretch')
         elif chart_data['type'] == '3d_surface':
             # 3D Surface plot
             enable_sampling = comp_data.get('enable_sampling', True)
             fig = create_3d_surface(comp_data['data']['file1'], comp_data['data']['file2'], comp_data['delta_type'], enable_sampling=enable_sampling)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width='stretch')
         elif chart_data['type'] == 'time_series':
             # Time series trend
             fig = create_time_series(comp_data['data']['files'], comp_data['data']['segment'], comp_data['data']['band'])
             if fig:
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width='stretch')
             else:
                 st.error("Could not create time series. Ensure all selected files have data for the chosen segment and band.")
         else:
@@ -139,7 +139,7 @@ def render_chart(chart_data, comp_data):
                 height=500,
                 xaxis=dict(tickangle=-45)
             )
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width='stretch')
     
     return fig
 
